@@ -1,0 +1,126 @@
+# API Wrapper Template
+# Tools for integrating with REST APIs
+
+server:
+  name: "api_client_mcp"
+  description: "REST API integration tools"
+
+env:
+  - name: "API_BASE_URL"
+    description: "Base URL for the API (e.g., https://api.example.com)"
+    required: true
+  - name: "API_KEY"
+    description: "API key for authentication"
+    required: false
+  - name: "API_TOKEN"
+    description: "Bearer token for authentication"
+    required: false
+
+tools:
+  # GET request with query parameters
+  - id: "api_get"
+    type: "http"
+    name: "api_get"
+    description: "Make a GET request to fetch data from the API"
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: true
+    http:
+      method: "GET"
+      url: "${API_BASE_URL}/data"
+      headers:
+        Authorization: "Bearer ${API_TOKEN}"
+        X-API-Key: "${API_KEY}"
+      query_params:
+        id:
+          type: "str"
+          description: "Resource ID to fetch"
+          required: false
+        limit:
+          type: "int"
+          description: "Maximum number of results"
+          required: false
+          default: 10
+      timeout: 30.0
+    output_type: "dict"
+
+  # POST request with JSON body
+  - id: "api_create"
+    type: "http"
+    name: "api_create"
+    description: "Create a new resource via POST request"
+    annotations:
+      readOnlyHint: false
+      destructiveHint: false
+      idempotentHint: false
+      openWorldHint: true
+    http:
+      method: "POST"
+      url: "${API_BASE_URL}/data"
+      headers:
+        Authorization: "Bearer ${API_TOKEN}"
+        Content-Type: "application/json"
+      body_params:
+        name:
+          type: "str"
+          description: "Name of the resource"
+          required: true
+        data:
+          type: "dict"
+          description: "Resource data payload"
+          required: true
+      timeout: 30.0
+    output_type: "dict"
+
+  # PUT request for updates
+  - id: "api_update"
+    type: "http"
+    name: "api_update"
+    description: "Update an existing resource via PUT request"
+    annotations:
+      readOnlyHint: false
+      destructiveHint: true
+      idempotentHint: true
+      openWorldHint: true
+    http:
+      method: "PUT"
+      url: "${API_BASE_URL}/data"
+      headers:
+        Authorization: "Bearer ${API_TOKEN}"
+        Content-Type: "application/json"
+      body_params:
+        id:
+          type: "str"
+          description: "ID of resource to update"
+          required: true
+        data:
+          type: "dict"
+          description: "Updated resource data"
+          required: true
+      timeout: 30.0
+    output_type: "dict"
+
+  # DELETE request
+  - id: "api_delete"
+    type: "http"
+    name: "api_delete"
+    description: "Delete a resource via DELETE request"
+    annotations:
+      readOnlyHint: false
+      destructiveHint: true
+      idempotentHint: true
+      openWorldHint: true
+    http:
+      method: "DELETE"
+      url: "${API_BASE_URL}/data"
+      headers:
+        Authorization: "Bearer ${API_TOKEN}"
+      query_params:
+        id:
+          type: "str"
+          description: "ID of resource to delete"
+          required: true
+      timeout: 30.0
+    output_type: "dict"

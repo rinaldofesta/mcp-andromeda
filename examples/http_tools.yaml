@@ -1,0 +1,47 @@
+server:
+  name: "api_tools_mcp"
+  description: "HTTP API wrapper tools"
+
+env:
+  - name: "API_KEY"
+    description: "API key for authenticated endpoints"
+    required: false
+
+tools:
+  - id: "get_posts"
+    type: "http"
+    name: "get_posts"
+    description: "Fetch posts from JSONPlaceholder API"
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: true
+    http:
+      method: "GET"
+      url: "https://jsonplaceholder.typicode.com/posts"
+      query_params:
+        userId:
+          type: "int"
+          description: "Filter posts by user ID"
+          required: false
+    output_type: "list[dict]"
+
+  - id: "get_user"
+    type: "http"
+    name: "get_user"
+    description: "Fetch a user by ID"
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: true
+    http:
+      method: "GET"
+      url: "https://jsonplaceholder.typicode.com/users"
+      query_params:
+        id:
+          type: "int"
+          description: "User ID to fetch"
+          required: true
+    output_type: "list[dict]"

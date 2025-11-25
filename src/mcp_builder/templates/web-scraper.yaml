@@ -1,0 +1,224 @@
+# Web Scraper Template
+# Tools for fetching and parsing web content
+# Note: Requires beautifulsoup4 - add to your dependencies
+
+server:
+  name: "scraper_mcp"
+  description: "Web scraping and content extraction tools"
+
+env:
+  - name: "USER_AGENT"
+    description: "Custom User-Agent header for requests"
+    required: false
+
+tools:
+  # Fetch webpage content
+  - id: "fetch_page"
+    type: "python_inline"
+    name: "fetch_page"
+    description: "Fetch the HTML content of a webpage"
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: true
+    input:
+      url:
+        type: "str"
+        description: "URL of the webpage to fetch"
+        required: true
+      timeout:
+        type: "int"
+        description: "Request timeout in seconds"
+        required: false
+        default: 30
+    output_type: "dict"
+    code: |
+      import httpx
+
+      headers = {}
+      user_agent = os.environ.get("USER_AGENT")
+      if user_agent:
+          headers["User-Agent"] = user_agent
+
+      async with httpx.AsyncClient(timeout=timeout) as client:
+          response = await client.get(url, headers=headers)
+          response.raise_for_status()
+          return {
+              "url": str(response.url),
+              "status_code": response.status_code,
+              "content_type": response.headers.get("content-type", ""),
+              "html": response.text
+          }
+
+  # Extract text from HTML
+  - id: "extract_text"
+    type: "python_inline"
+    name: "extract_text"
+    description: "Extract readable text from HTML content"
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false
+    input:
+      html:
+        type: "str"
+        description: "HTML content to extract text from"
+        required: true
+      selector:
+        type: "str"
+        description: "CSS selector to target specific elements (optional)"
+        required: false
+    output_type: "str"
+    code: |
+      from bs4 import BeautifulSoup
+
+      soup = BeautifulSoup(html, "html.parser")
+
+      # Remove script and style elements
+      for element in soup(["script", "style", "nav", "footer"]):
+          element.decompose()
+
+      if selector:
+          elements = soup.select(selector)
+          text = "\n".join(el.get_text(strip=True) for el in elements)
+      else:
+          text = soup.get_text(separator="\n", strip=True)
+
+      # Clean up whitespace
+      lines = [line.strip() for line in text.splitlines() if line.strip()]
+      return "\n".join(lines)
+
+  # Extract links from HTML
+  - id: "extract_links"
+    type: "python_inline"
+    name: "extract_links"
+    description: "Extract all links from HTML content"
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false
+    input:
+      html:
+        type: "str"
+        description: "HTML content to extract links from"
+        required: true
+      base_url:
+        type: "str"
+        description: "Base URL for resolving relative links"
+        required: false
+    output_type: "list[dict]"
+    code: |
+      from bs4 import BeautifulSoup
+      from urllib.parse import urljoin
+
+      soup = BeautifulSoup(html, "html.parser")
+      links = []
+
+      for a in soup.find_all("a", href=True):
+          href = a["href"]
+          if base_url:
+              href = urljoin(base_url, href)
+          links.append({
+              "text": a.get_text(strip=True),
+              "href": href
+          })
+
+      return links
+
+  # Extract data using CSS selectors
+  - id: "scrape_elements"
+    type: "python_inline"
+    name: "scrape_elements"
+    description: "Scrape elements using CSS selectors"
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false
+    input:
+      html:
+        type: "str"
+        description: "HTML content to scrape"
+        required: true
+      selector:
+        type: "str"
+        description: "CSS selector for target elements"
+        required: true
+      attribute:
+        type: "str"
+        description: "Attribute to extract (omit for text content)"
+        required: false
+    output_type: "list[str]"
+    code: |
+      from bs4 import BeautifulSoup
+
+      soup = BeautifulSoup(html, "html.parser")
+      elements = soup.select(selector)
+
+      results = []
+      for el in elements:
+          if attribute:
+              value = el.get(attribute, "")
+          else:
+              value = el.get_text(strip=True)
+          if value:
+              results.append(value)
+
+      return results
+
+  # Extract structured data (tables)
+  - id: "scrape_table"
+    type: "python_inline"
+    name: "scrape_table"
+    description: "Extract data from an HTML table"
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false
+    input:
+      html:
+        type: "str"
+        description: "HTML content containing the table"
+        required: true
+      table_index:
+        type: "int"
+        description: "Index of the table to extract (0-based)"
+        required: false
+        default: 0
+    output_type: "list[dict]"
+    code: |
+      from bs4 import BeautifulSoup
+
+      soup = BeautifulSoup(html, "html.parser")
+      tables = soup.find_all("table")
+
+      if not tables:
+          return []
+
+      if table_index >= len(tables):
+          raise ValueError(f"Table index {table_index} out of range (found {len(tables)} tables)")
+
+      table = tables[table_index]
+
+      # Extract headers
+      headers = []
+      header_row = table.find("tr")
+      if header_row:
+          headers = [th.get_text(strip=True) for th in header_row.find_all(["th", "td"])]
+
+      # Extract data rows
+      rows = []
+      for tr in table.find_all("tr")[1:]:
+          cells = [td.get_text(strip=True) for td in tr.find_all(["td", "th"])]
+          if cells:
+              if headers:
+                  row_dict = dict(zip(headers, cells))
+              else:
+                  row_dict = {f"col_{i}": cell for i, cell in enumerate(cells)}
+              rows.append(row_dict)
+
+      return rows

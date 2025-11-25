@@ -1,0 +1,193 @@
+# Database Tools Template
+# Tools for querying and managing database records
+# Note: Requires additional setup - see generated code comments
+
+server:
+  name: "database_mcp"
+  description: "Database query and management tools"
+
+env:
+  - name: "DATABASE_URL"
+    description: "Database connection string (e.g., postgresql://user:pass@localhost/db)"
+    required: true
+
+tools:
+  # Query tool - read data
+  - id: "db_query"
+    type: "python_inline"
+    name: "db_query"
+    description: "Execute a SELECT query and return results"
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false
+    input:
+      table:
+        type: "str"
+        description: "Table name to query"
+        required: true
+      columns:
+        type: "str"
+        description: "Columns to select (comma-separated, or * for all)"
+        required: false
+        default: "*"
+      where:
+        type: "str"
+        description: "WHERE clause conditions (without WHERE keyword)"
+        required: false
+      limit:
+        type: "int"
+        description: "Maximum rows to return"
+        required: false
+        default: 100
+    output_type: "list[dict]"
+    code: |
+      import sqlite3
+      # Note: For production, use proper connection pooling
+      # and parameterized queries to prevent SQL injection
+      conn = sqlite3.connect(os.environ.get("DATABASE_URL", ":memory:"))
+      conn.row_factory = sqlite3.Row
+      cursor = conn.cursor()
+
+      query = f"SELECT {columns} FROM {table}"
+      if where:
+          query += f" WHERE {where}"
+      query += f" LIMIT {limit}"
+
+      cursor.execute(query)
+      rows = cursor.fetchall()
+      conn.close()
+
+      return [dict(row) for row in rows]
+
+  # Insert tool - create records
+  - id: "db_insert"
+    type: "python_inline"
+    name: "db_insert"
+    description: "Insert a new record into a table"
+    annotations:
+      readOnlyHint: false
+      destructiveHint: false
+      idempotentHint: false
+      openWorldHint: false
+    input:
+      table:
+        type: "str"
+        description: "Table name to insert into"
+        required: true
+      data:
+        type: "dict"
+        description: "Column-value pairs to insert"
+        required: true
+    output_type: "dict"
+    code: |
+      import sqlite3
+      conn = sqlite3.connect(os.environ.get("DATABASE_URL", ":memory:"))
+      cursor = conn.cursor()
+
+      columns = ", ".join(data.keys())
+      placeholders = ", ".join(["?" for _ in data])
+      values = list(data.values())
+
+      query = f"INSERT INTO {table} ({columns}) VALUES ({placeholders})"
+      cursor.execute(query, values)
+      conn.commit()
+
+      result = {"inserted_id": cursor.lastrowid, "rows_affected": cursor.rowcount}
+      conn.close()
+      return result
+
+  # Update tool - modify records
+  - id: "db_update"
+    type: "python_inline"
+    name: "db_update"
+    description: "Update existing records in a table"
+    annotations:
+      readOnlyHint: false
+      destructiveHint: true
+      idempotentHint: true
+      openWorldHint: false
+    input:
+      table:
+        type: "str"
+        description: "Table name to update"
+        required: true
+      data:
+        type: "dict"
+        description: "Column-value pairs to update"
+        required: true
+      where:
+        type: "str"
+        description: "WHERE clause to identify records (required for safety)"
+        required: true
+    output_type: "dict"
+    code: |
+      import sqlite3
+      conn = sqlite3.connect(os.environ.get("DATABASE_URL", ":memory:"))
+      cursor = conn.cursor()
+
+      set_clause = ", ".join([f"{k} = ?" for k in data.keys()])
+      values = list(data.values())
+
+      query = f"UPDATE {table} SET {set_clause} WHERE {where}"
+      cursor.execute(query, values)
+      conn.commit()
+
+      result = {"rows_affected": cursor.rowcount}
+      conn.close()
+      return result
+
+  # Delete tool - remove records
+  - id: "db_delete"
+    type: "python_inline"
+    name: "db_delete"
+    description: "Delete records from a table"
+    annotations:
+      readOnlyHint: false
+      destructiveHint: true
+      idempotentHint: true
+      openWorldHint: false
+    input:
+      table:
+        type: "str"
+        description: "Table name to delete from"
+        required: true
+      where:
+        type: "str"
+        description: "WHERE clause to identify records (required for safety)"
+        required: true
+    output_type: "dict"
+    code: |
+      import sqlite3
+      conn = sqlite3.connect(os.environ.get("DATABASE_URL", ":memory:"))
+      cursor = conn.cursor()
+
+      query = f"DELETE FROM {table} WHERE {where}"
+      cursor.execute(query)
+      conn.commit()
+
+      result = {"rows_affected": cursor.rowcount}
+      conn.close()
+      return result
+
+  # Schema info tool
+  - id: "db_tables"
+    type: "python_inline"
+    name: "db_tables"
+    description: "List all tables in the database"
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false
+    output_type: "list[str]"
+    code: |
+      import sqlite3
+      conn = sqlite3.connect(os.environ.get("DATABASE_URL", ":memory:"))
+      cursor = conn.cursor()
+
+      cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
+      tables = [row[0] for row in cursor.fetchall()]
+      conn.close()
+      return tables

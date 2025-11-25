@@ -1,0 +1,68 @@
+# Basic MCP Server Template
+# A simple starting point with Python inline tools
+
+server:
+  name: "my_tools_mcp"
+  description: "My custom MCP tools"
+
+tools:
+  # Example: A simple greeting tool
+  - id: "greet"
+    type: "python_inline"
+    name: "greet"
+    description: "Generate a personalized greeting message"
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false
+    input:
+      name:
+        type: "str"
+        description: "Name of the person to greet"
+        required: true
+      formal:
+        type: "bool"
+        description: "Use formal greeting style"
+        required: false
+        default: false
+    output_type: "str"
+    code: |
+      if formal:
+          return f"Good day, {name}. How may I assist you?"
+      return f"Hello, {name}! Nice to meet you!"
+
+  # Example: A calculation tool
+  - id: "calculate"
+    type: "python_inline"
+    name: "calculate"
+    description: "Perform basic arithmetic operations"
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false
+    input:
+      a:
+        type: "float"
+        description: "First number"
+        required: true
+      b:
+        type: "float"
+        description: "Second number"
+        required: true
+      operation:
+        type: "str"
+        description: "Operation: add, subtract, multiply, divide"
+        required: true
+    output_type: "float"
+    code: |
+      ops = {
+          "add": a + b,
+          "subtract": a - b,
+          "multiply": a * b,
+          "divide": a / b if b != 0 else float('inf')
+      }
+      if operation not in ops:
+          raise ValueError(f"Unknown operation: {operation}")
+      return ops[operation]

@@ -1,0 +1,211 @@
+# File Operations Template
+# Tools for reading, writing, and managing files
+
+server:
+  name: "file_tools_mcp"
+  description: "File and directory operation tools"
+
+env:
+  - name: "ALLOWED_PATHS"
+    description: "Comma-separated list of allowed directory paths (security)"
+    required: false
+
+tools:
+  # Read file contents
+  - id: "read_file"
+    type: "python_inline"
+    name: "read_file"
+    description: "Read the contents of a text file"
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false
+    input:
+      path:
+        type: "str"
+        description: "Path to the file to read"
+        required: true
+      encoding:
+        type: "str"
+        description: "File encoding (default: utf-8)"
+        required: false
+        default: "utf-8"
+    output_type: "str"
+    code: |
+      from pathlib import Path
+      file_path = Path(path)
+      if not file_path.exists():
+          raise FileNotFoundError(f"File not found: {path}")
+      return file_path.read_text(encoding=encoding)
+
+  # Write file contents
+  - id: "write_file"
+    type: "python_inline"
+    name: "write_file"
+    description: "Write content to a text file"
+    annotations:
+      readOnlyHint: false
+      destructiveHint: true
+      idempotentHint: true
+      openWorldHint: false
+    input:
+      path:
+        type: "str"
+        description: "Path to the file to write"
+        required: true
+      content:
+        type: "str"
+        description: "Content to write to the file"
+        required: true
+      encoding:
+        type: "str"
+        description: "File encoding (default: utf-8)"
+        required: false
+        default: "utf-8"
+    output_type: "dict"
+    code: |
+      from pathlib import Path
+      file_path = Path(path)
+      file_path.parent.mkdir(parents=True, exist_ok=True)
+      file_path.write_text(content, encoding=encoding)
+      return {"path": str(file_path), "bytes_written": len(content.encode(encoding))}
+
+  # List directory contents
+  - id: "list_directory"
+    type: "python_inline"
+    name: "list_directory"
+    description: "List files and directories in a path"
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false
+    input:
+      path:
+        type: "str"
+        description: "Directory path to list"
+        required: true
+      pattern:
+        type: "str"
+        description: "Glob pattern to filter (e.g., *.txt)"
+        required: false
+        default: "*"
+      recursive:
+        type: "bool"
+        description: "Search recursively in subdirectories"
+        required: false
+        default: false
+    output_type: "list[dict]"
+    code: |
+      from pathlib import Path
+      dir_path = Path(path)
+      if not dir_path.exists():
+          raise FileNotFoundError(f"Directory not found: {path}")
+
+      glob_method = dir_path.rglob if recursive else dir_path.glob
+      entries = []
+      for entry in glob_method(pattern):
+          entries.append({
+              "name": entry.name,
+              "path": str(entry),
+              "is_file": entry.is_file(),
+              "is_dir": entry.is_dir(),
+              "size": entry.stat().st_size if entry.is_file() else None
+          })
+      return entries
+
+  # Get file info
+  - id: "file_info"
+    type: "python_inline"
+    name: "file_info"
+    description: "Get detailed information about a file"
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false
+    input:
+      path:
+        type: "str"
+        description: "Path to the file"
+        required: true
+    output_type: "dict"
+    code: |
+      from pathlib import Path
+      from datetime import datetime
+      file_path = Path(path)
+      if not file_path.exists():
+          raise FileNotFoundError(f"File not found: {path}")
+
+      stat = file_path.stat()
+      return {
+          "name": file_path.name,
+          "path": str(file_path.absolute()),
+          "size": stat.st_size,
+          "is_file": file_path.is_file(),
+          "is_dir": file_path.is_dir(),
+          "extension": file_path.suffix,
+          "created": datetime.fromtimestamp(stat.st_ctime).isoformat(),
+          "modified": datetime.fromtimestamp(stat.st_mtime).isoformat()
+      }
+
+  # Copy file
+  - id: "copy_file"
+    type: "python_inline"
+    name: "copy_file"
+    description: "Copy a file to a new location"
+    annotations:
+      readOnlyHint: false
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false
+    input:
+      source:
+        type: "str"
+        description: "Source file path"
+        required: true
+      destination:
+        type: "str"
+        description: "Destination file path"
+        required: true
+    output_type: "dict"
+    code: |
+      import shutil
+      from pathlib import Path
+      src = Path(source)
+      dst = Path(destination)
+      if not src.exists():
+          raise FileNotFoundError(f"Source not found: {source}")
+      dst.parent.mkdir(parents=True, exist_ok=True)
+      shutil.copy2(src, dst)
+      return {"source": str(src), "destination": str(dst)}
+
+  # Delete file
+  - id: "delete_file"
+    type: "python_inline"
+    name: "delete_file"
+    description: "Delete a file or empty directory"
+    annotations:
+      readOnlyHint: false
+      destructiveHint: true
+      idempotentHint: true
+      openWorldHint: false
+    input:
+      path:
+        type: "str"
+        description: "Path to delete"
+        required: true
+    output_type: "dict"
+    code: |
+      from pathlib import Path
+      file_path = Path(path)
+      if not file_path.exists():
+          return {"deleted": False, "reason": "Path does not exist"}
+
+      if file_path.is_file():
+          file_path.unlink()
+      elif file_path.is_dir():
+          file_path.rmdir()  # Only removes empty directories
+
+      return {"deleted": True, "path": str(file_path)}

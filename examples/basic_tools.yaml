@@ -1,0 +1,44 @@
+server:
+  name: "basic_utils_mcp"
+  description: "Basic utility tools for testing"
+
+tools:
+  - id: "add_numbers"
+    type: "python_inline"
+    name: "add_numbers"
+    description: "Add two numbers together"
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false
+    input:
+      a:
+        type: "int"
+        description: "First number"
+        required: true
+      b:
+        type: "int"
+        description: "Second number"
+        required: true
+    output_type: "int"
+    code: |
+      return a + b
+
+  - id: "reverse_string"
+    type: "python_inline"
+    name: "reverse_string"
+    description: "Reverse a string"
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false
+    input:
+      text:
+        type: "str"
+        description: "Text to reverse"
+        required: true
+    output_type: "str"
+    code: |
+      return text[::-1]
